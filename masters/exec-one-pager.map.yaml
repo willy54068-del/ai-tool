@@ -1,0 +1,13 @@
+# 高層一頁摘要版 的版面對應表（由 engine/build_masters.py 產生）
+# 內容類型 → 版面配置名稱 (layout) 與各欄位對應的佔位符 idx。
+# 換成自己的公司母片時，複製這份檔案並依 inspect_master.py 的輸出修改即可。
+mode: one_pager
+exec_summary:
+  layout: 一頁摘要
+  title: 0
+  status: 15
+  headline: 16
+  highlights: 1
+  risks: 2
+  asks: 3
+  kpi: 4

@@ -1,0 +1,40 @@
+# 技術研發進度版 的版面對應表（由 engine/build_masters.py 產生）
+# 內容類型 → 版面配置名稱 (layout) 與各欄位對應的佔位符 idx。
+# 換成自己的公司母片時，複製這份檔案並依 inspect_master.py 的輸出修改即可。
+mode: deck
+cover:
+  layout: 封面
+  title: 0
+  subtitle: 1
+bullets:
+  layout: 條列重點
+  title: 0
+  body: 1
+status:
+  layout: 表格頁
+  title: 0
+  content: 1
+table:
+  layout: 表格頁
+  title: 0
+  content: 1
+two_column:
+  layout: 雙欄對比
+  title: 0
+  left_heading: 13
+  left: 1
+  right_heading: 14
+  right: 2
+charts:
+  layout: 圖表並列
+  title: 0
+  slots:
+  - 1
+  - 2
+  captions:
+  - 13
+  - 14
+chart_single:
+  layout: 表格頁
+  title: 0
+  content: 1
