@@ -32,7 +32,8 @@ workspace/notes/ ─▶ sanitize.py ─▶ build/masked_notes/ ─▶ Claude Cod
 | `engine/build_masters.py` | 從零產生 3 套通用母片 | | ✔ |
 | `engine/run_demo.py` | 一鍵示範 | | ✔ |
 | `config.yaml` | 路徑與排版參數 | | ✔ |
-| `docs/` | 格式規格、換母片教學、排錯手冊、去識別化說明 | 去識別化說明 | ✔ |
+| `docs/` | 格式規格、換母片教學、排錯手冊、去識別化說明 | | ✔ |
+| `docs/starter/README.md` | 入門包專用的圖文指南（打包時成為入門包的 README） | ✔ | |
 | `workspace/` | 買家自己的筆記、數據、母片（不進版控） | | ✔ |
 | `tools/` | 賣家專用：去敏化檢查、打包、示範圖產生（不隨商品出貨） | | |
 
