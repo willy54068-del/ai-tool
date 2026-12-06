@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./workspace/notes/**)",
+      "Read(./workspace/sanitize.yaml)",
+      "Read(./workspace/masters/**)"
+    ]
+  }
+}

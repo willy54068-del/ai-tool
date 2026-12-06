@@ -1,0 +1,20 @@
+# 使用者自己的筆記、母片與對照表：永遠只留在本機
+workspace/*
+!workspace/notes/
+!workspace/data/
+!workspace/masters/
+workspace/notes/*
+workspace/data/*
+workspace/masters/*
+!workspace/**/.gitkeep
+!workspace/sanitize.example.yaml
+tools/forbidden_terms.txt
+
+build/
+output/
+__pycache__/
+*.pyc
+.venv/
+~$*.pptx
+.DS_Store
+dist/

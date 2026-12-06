@@ -1,0 +1,40 @@
+# ── 週報生成設定（所有路徑皆相對於專案根目錄）──
+paths:
+  notes_dir: workspace/notes            # 你平日寫的原始筆記（只留在本機）
+  masked_dir: build/masked_notes        # 去識別化後、AI 唯一會讀取的筆記
+  sanitize_map: workspace/sanitize.yaml # 敏感詞 ↔ 代號 對照表（只留在本機）
+  report_yaml: build/report.yaml        # AI 濃縮後的結構化內容
+  output_dir: output
+  master: masters/tech-progress.pptx    # 換成公司母片時改這兩行
+  layout_map: masters/tech-progress.map.yaml
+
+# ── 文字排版（字體跑版、文字溢出時調這裡，詳見 docs/TROUBLESHOOTING.md）──
+text:
+  body_max_pt: 20        # 條列文字的最大字級
+  body_min_pt: 14        # 自動縮小的下限；再塞不下就自動分頁
+  sub_level_step_pt: 2   # 每往下一層縮小幾 pt
+  overflow: split        # split = 縮到下限仍塞不下就拆成「（續）」頁；shrink = 只縮不拆
+  line_spacing: 1.2      # 估算行高用的倍數
+  cjk_char_width: 1.0    # 中日韓文字寬度（相對字級）；字體偏寬就調大
+  latin_char_width: 0.55 # 英數字寬度（相對字級）
+  fill_ratio: 0.92       # 佔位符可用高度比例；常溢出就調小
+  force_east_asian_font: ""   # 母片沒設定中文字體而跑版時，在此指定，例如 "Microsoft JhengHei"
+
+table:
+  font_max_pt: 14
+  font_min_pt: 9
+  cell_padding_pt: 10
+
+exec_summary:
+  body_max_pt: 14
+  body_min_pt: 10
+
+chart:
+  font_pt: 12
+
+status:
+  columns: [項目, 負責人, 進度, 狀態, 說明]
+  labels: {green: 正常, yellow: 注意, red: 落後}
+  colors: {green: "16A34A", yellow: "F59E0B", red: "DC2626"}
+
+remove_empty_placeholders: true

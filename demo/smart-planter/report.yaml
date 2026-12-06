@@ -1,0 +1,97 @@
+# 這份檔案是「AI 讀完 notes/ 之後產出的結構化內容」的參考範例。
+# 實際使用時由 Claude Code 依 CLAUDE.md 的規則自動寫出，你不需要手寫。
+meta:
+  title: 小綠盆 SproutPot 開發週報
+  subtitle: 2026 W49（11/30–12/04）
+  author: 阿哲
+  date: 2026-12-04
+
+exec_summary:
+  overall_status: yellow
+  headline: 韌體功能如期完成且省水 39%，但外殼延誤使整機組裝測試順延 2 天至 12/09
+  highlights:
+    - 閾值觸發澆水比固定排程省水 39%，濕度 5 天皆在目標區間
+    - 低電量保護、Wi-Fi 自動重連、即時曲線 API 三項功能完成
+    - 離線暫存空間問題當週開單、當週解決
+  risks:
+    - 外殼 v2 列印延誤，整機組裝測試由 12/07 延到 12/09
+    - 幫浦雜訊已降到 2%，但尚未在滿水位條件下驗證
+  asks:
+    - 請決定「雙盆對照模式」納入 v1.0 或延到 v1.1
+  kpi:
+    table:
+      columns: [指標, 目標, 本週]
+      rows:
+        - [5 日用水量, "≤ 450 ml", 365 ml]
+        - [濕度在目標區間天數, 5 / 5, 5 / 5]
+        - [Wi-Fi 重連時間, "≤ 60 秒", 40 秒]
+
+slides:
+  - type: bullets
+    title: 本週完成事項
+    bullets:
+      - text: 閾值觸發澆水演算法 v0.3 上線，並完成 5 天對照實驗
+        sub:
+          - 用水量 600 ml → 365 ml（省 39%）
+          - 濕度波動 27% → 6%
+      - 低電量保護與推播通知完成，電量 19% 時 12 秒內送出通知
+      - Wi-Fi 自動重連完成，10 次斷線測試皆在 40 秒內恢復
+      - 即時曲線 API 完成，App 端已可取得真實資料
+      - 感測器校正後讀值誤差由 ±9% 降到 ±3%
+
+  - type: status
+    title: 進度紅綠燈
+    rows:
+      - {item: 澆水演算法, owner: 阿哲, progress: 100%, status: green, note: 對照實驗完成，建議 v1.0 預設採用}
+      - {item: 韌體連線與電源管理, owner: 阿哲, progress: 90%, status: green, note: 自動重連、低電量保護完成}
+      - {item: App 即時曲線, owner: 小安, progress: 60%, status: green, note: API 已串通，介面開發中}
+      - {item: 幫浦雜訊改善, owner: 阿哲, progress: 70%, status: yellow, note: 待滿水位條件驗證，預計 12/08 關單}
+      - {item: 外殼 v2 與整機組裝, owner: Mika, progress: 40%, status: red, note: 列印機維修，組裝測試延到 12/09}
+
+  - type: two_column
+    title: 澆水演算法對照實驗（EXP-007）
+    left:
+      heading: A 組｜固定排程
+      bullets:
+        - 每天 08:00 固定澆 120 ml
+        - 5 日總用水量 600 ml
+        - 濕度在目標區間僅 1 / 5 天
+        - 澆水隔天過濕、再隔天過乾
+    right:
+      heading: B 組｜閾值觸發
+      bullets:
+        - 濕度低於 52% 才澆水，單次 30 ml
+        - 5 日總用水量 365 ml（省 39%）
+        - 濕度在目標區間 5 / 5 天
+        - 最大波動僅 6%
+
+  - type: charts
+    title: 實驗數據：濕度穩定度與用水量
+    items:
+      - chart: {csv: data/soil_moisture.csv, x: 日期, y: [固定排程, 閾值觸發], kind: line}
+        caption: 每日 18:00 土壤濕度（%），目標區間 50–65%
+      - chart: {csv: data/water_usage.csv, x: 日期, y: [固定排程, 閾值觸發], kind: column}
+        caption: 每日用水量（ml）
+
+  - type: charts
+    title: 系統架構
+    items:
+      - image: assets/system-diagram.png
+        caption: 感測、控制與 App 之間的資料流
+
+  - type: table
+    title: 問題追蹤
+    columns: [編號, 問題, 嚴重度, 狀態, 負責人, 下一步]
+    rows:
+      - [ISSUE-012, 幫浦啟動時濕度讀值跳動, 高, 觀察中, 阿哲, 滿水位條件驗證後關單（12/08）]
+      - [ISSUE-015, 外殼 v2 列印延誤, 高, 處理中, Mika, 列印機維修，外殼預計 12/08 到貨]
+      - [ISSUE-014, 離線暫存空間不足, 中, 已解決, 阿哲, 取樣頻率改 300 秒，180KB → 36KB]
+      - [ISSUE-013, 深色模式曲線對比不足, 低, 未開始, 小安, 排入下一個迭代（12/15）]
+
+  - type: bullets
+    title: 下週計畫
+    bullets:
+      - 滿水位條件下驗證幫浦雜訊對策，通過後關閉 ISSUE-012
+      - 外殼到貨後進行整機組裝測試（12/09）
+      - 完成安裝說明文件的接線圖段落
+      - 以需水量較高的植物再跑一輪澆水實驗，確認閾值是否需依植物調整
