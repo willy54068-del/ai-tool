@@ -50,7 +50,7 @@ workspace/notes/ ─▶ sanitize.py ─▶ build/masked_notes/ ─▶ Claude Cod
 
 | 檔案 | 定位 | 版面配置 |
 |---|---|---|
-| `tech-progress.pptx` 技術研發進度版 | 白底、深色封面，適合例行週會 | 封面、條列重點、表格頁、雙欄對比、圖表並列 |
+| `tech-progress.pptx` 技術研發進度版 | 深色幾何封面、彩色標題列與卡片式摘要，適合例行週會 | 封面、摘要頁、條列重點、表格頁、雙欄對比、圖表並列 |
 | `dual-column-data.pptx` 雙欄數據對比版 | 淺灰底卡片式，雙色強調 A/B 對照 | 封面、單欄內容、雙欄對比、雙圖對比 |
 | `exec-one-pager.pptx` 高層一頁摘要版 | 一頁四象限：亮點、風險、決策、指標 | 一頁摘要 |
 

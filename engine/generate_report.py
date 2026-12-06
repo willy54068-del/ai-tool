@@ -457,6 +457,8 @@ class ReportBuilder:
             return
         slide, m = self.new_slide("exec_summary")
         title = "｜".join(x for x in (meta.get("title"), meta.get("subtitle")) if x)
+        if self.map.get("mode") != "one_pager":  # 一般簡報已有封面，摘要頁標題不必重複專案名稱
+            title = "本週摘要"
         self.set_text(self.ph(slide, m.get("title")), title)
         badge = self.ph(slide, m.get("status"))
         if badge is not None and key:

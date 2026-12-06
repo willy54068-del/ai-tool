@@ -6,6 +6,15 @@ cover:
   layout: 封面
   title: 0
   subtitle: 1
+exec_summary:
+  layout: 摘要頁
+  title: 0
+  status: 15
+  headline: 16
+  highlights: 1
+  risks: 2
+  asks: 3
+  kpi: 4
 bullets:
   layout: 條列重點
   title: 0

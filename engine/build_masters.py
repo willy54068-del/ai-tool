@@ -34,9 +34,12 @@ def emu(inches: float) -> int:
 
 
 def color_xml(c: str) -> str:
+    """c 可為 16 進位色碼或佈景主題色名稱；加上 "@40" 代表 40% 不透明度。"""
+    c, _, alpha = c.partition("@")
+    inner = f'<a:alpha val="{int(alpha) * 1000}"/>' if alpha else ""
     if re.fullmatch(r"[0-9A-Fa-f]{6}", c):
-        return f'<a:srgbClr val="{c.upper()}"/>'
-    return f'<a:schemeClr val="{c}"/>'
+        return f'<a:srgbClr val="{c.upper()}">{inner}</a:srgbClr>'
+    return f'<a:schemeClr val="{c}">{inner}</a:schemeClr>'
 
 
 def xfrm(x, y, w, h) -> str:
@@ -82,22 +85,25 @@ def ph(kind, idx, name, x, y, w, h, *, sz=None, color=None, bold=False, algn=Non
             f"<a:lstStyle>{lst}</a:lstStyle>{para}</p:txBody></p:sp>")
 
 
-def rect(name, x, y, w, h, fill):
-    """純裝飾色塊（非佔位符）。"""
+def rect(name, x, y, w, h, fill=None, *, geom="rect", line=None, line_pt=1.5):
+    """純裝飾圖形（非佔位符）。geom 可換成 ellipse、roundRect 等內建形狀；line 為外框顏色。"""
+    fill_xml = f"<a:solidFill>{color_xml(fill)}</a:solidFill>" if fill else "<a:noFill/>"
+    ln = (f'<a:ln w="{int(line_pt * 12700)}"><a:solidFill>{color_xml(line)}</a:solidFill></a:ln>'
+          if line else "<a:ln><a:noFill/></a:ln>")
     return (f'<p:sp {NSDECL}><p:nvSpPr><p:cNvPr id="0" name="{name}"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr>'
-            f'<p:spPr>{xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
-            f"<a:solidFill>{color_xml(fill)}</a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>"
+            f'<p:spPr>{xfrm(x, y, w, h)}<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>'
+            f"{fill_xml}{ln}</p:spPr>"
             f'<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="zh-TW"/></a:p></p:txBody></p:sp>')
 
 
-def label(name, x, y, w, h, text, *, sz=12, color="tx1", bold=False, fill=None, algn="l"):
+def label(name, x, y, w, h, text, *, sz=12, color="tx1", bold=False, fill=None, algn="l", spc=0):
     """固定文字標籤（非佔位符），例如欄位標題。"""
     fill_xml = f"<a:solidFill>{color_xml(fill)}</a:solidFill>" if fill else "<a:noFill/>"
     b = ' b="1"' if bold else ""
     return (f'<p:sp {NSDECL}><p:nvSpPr><p:cNvPr id="0" name="{name}"/><p:cNvSpPr txBox="1"/><p:nvPr userDrawn="1"/></p:nvSpPr>'
             f'<p:spPr>{xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill_xml}</p:spPr>'
             f'<p:txBody><a:bodyPr anchor="ctr" lIns="{emu(0.12)}"/><a:lstStyle/>'
-            f'<a:p><a:pPr algn="{algn}"/><a:r><a:rPr lang="zh-TW" sz="{int(sz * 100)}"{b}>'
+            f'<a:p><a:pPr algn="{algn}"/><a:r><a:rPr lang="zh-TW" sz="{int(sz * 100)}"{b} spc="{spc}">'
             f"<a:solidFill>{color_xml(color)}</a:solidFill></a:rPr><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>")
 
 
@@ -127,7 +133,7 @@ def set_theme(master, name: str, colors: dict):
     theme._blob = xml.encode("utf-8")
 
 
-def set_text_styles(master, title_pt, title_color, body_pts=(20, 16, 14), body_color="tx1"):
+def set_text_styles(master, title_pt, title_color, body_pts=(20, 16, 14), body_color="tx1", bullet_color=None):
     tx = master._element.find("p:txStyles", NS)
     t = tx.find("p:titleStyle/a:lvl1pPr", NS)
     t.set("algn", "l")
@@ -150,6 +156,14 @@ def set_text_styles(master, title_pt, title_color, body_pts=(20, 16, 14), body_c
         sp = lvl.find("a:spcBef", NS)
         sp.clear()
         etree.SubElement(sp, f"{{{NS['a']}}}spcPts").set("val", "600")
+        if bullet_color and i <= 2:  # 彩色項目符號：第一層方塊、第二層短橫線
+            bu_font = lvl.find("a:buFont", NS)
+            clr = etree.fromstring(f"<a:buClr {NSDECL}>{color_xml(bullet_color)}</a:buClr>")
+            bu_font.addprevious(clr)
+            if i == 1:
+                size = etree.fromstring(f'<a:buSzPct {NSDECL} val="70000"/>')
+                bu_font.addprevious(size)
+                lvl.find("a:buChar", NS).set("char", "■")
 
 
 def set_background(master, hexval):
@@ -179,7 +193,7 @@ def build(spec: dict, out_dir: Path):
     master = prs.slide_master
     set_theme(master, spec["theme_name"], spec["colors"])
     set_background(master, spec["background"])
-    set_text_styles(master, spec["title_pt"], spec["title_color"])
+    set_text_styles(master, spec["title_pt"], spec["title_color"], bullet_color=spec.get("bullet_color"))
     set_shapes(master, spec["master_shapes"])
     keep_layouts(prs, len(spec["layouts"]))
     for layout, lspec in zip(prs.slide_layouts, spec["layouts"]):
@@ -219,55 +233,112 @@ def std_title(y=0.35, h=0.85, w=CW):
 
 # ───────────────────────── 1. 技術研發進度版 ─────────────────────────
 def tech_progress():
-    top, bh = 1.45, 5.3
+    top, bh = 1.5, 5.2
+    band_h = 1.15
+    lx, rx = M, M + HALF + GAP
+
+    def chrome():
+        """每個內頁共用的標題列與頁尾裝飾。"""
+        return [
+            rect("標題底色", 0, 0, SLIDE_W, band_h, "lt2"),
+            rect("標題色塊", 0, 0, 0.28, band_h, "accent1"),
+            rect("標題底線", 0, band_h, SLIDE_W, 0.04, "accent1"),
+            rect("標題底線強調", 0, band_h, 2.4, 0.04, "tx2"),
+            rect("角落方塊 1", SLIDE_W - 1.3, 0.2, 0.16, 0.16, "accent1"),
+            rect("角落方塊 2", SLIDE_W - 1.06, 0.2, 0.16, 0.16, "accent2"),
+            rect("角落方塊 3", SLIDE_W - 0.82, 0.2, 0.16, 0.16, "accent3"),
+            rect("頁尾線", M, 6.88, CW, 0.015, "accent6@50"),
+            label("頁尾標籤", M - 0.12, 6.95, 3, 0.35, "WEEKLY REPORT", sz=9, color="accent6", bold=True, spc=300),
+            rect("頁碼底", SLIDE_W - M - 0.55, 6.97, 0.55, 0.32, "tx2", geom="roundRect"),
+        ]
+
+    title = lambda w=CW - 1.2: ph("title", 0, "標題", M, 0.15, w, band_h - 0.25, anchor="ctr", prompt="頁面標題")
+    num = lambda: ph("sldNum", 12, "頁碼", SLIDE_W - M - 0.55, 6.97, 0.55, 0.32, sz=11, color="FFFFFF",
+                     algn="ctr", anchor="ctr")
     content = lambda name="內容區": ph("obj", 1, name, M, top, CW, bh, prompt="內容")
+
+    # 摘要頁：一句話結論 + 四張卡片
+    hy, hh_ = top, 0.8
+    qy = hy + hh_ + 0.25
+    qh = (6.7 - qy - 0.25) / 2
+    qy2 = qy + qh + 0.25
+    hd = 0.42
+
+    def card(n, x, y, text, color):
+        return [rect(f"卡片底 {n}", x, y, HALF, qh, "lt2"),
+                rect(f"卡片色條 {n}", x, y, 0.09, qh, color),
+                label(f"卡片標題 {n}", x + 0.15, y + 0.05, HALF - 0.3, hd, text, sz=14, bold=True, color=color)]
+
+    def card_body(idx, name, x, y):
+        return ph("obj", idx, name, x + 0.2, y + hd + 0.05, HALF - 0.35, qh - hd - 0.12, prompt=name)
+
+    col_h = bh - 0.65
     return {
         "file": "tech-progress", "label": "技術研發進度版", "theme_name": "Generic Tech Progress",
-        "background": "FFFFFF", "title_pt": 28, "title_color": "tx2",
+        "background": "FFFFFF", "title_pt": 28, "title_color": "tx2", "bullet_color": "accent1",
         "colors": {"dk2": "1F2A44", "lt2": "F1F5F9", "accent1": "0F766E", "accent2": "2563EB",
                    "accent3": "D97706", "accent4": "DC2626", "accent5": "16A34A", "accent6": "64748B"},
-        "master_shapes": [
-            rect("頂部色條", 0, 0, SLIDE_W, 0.12, "accent1"),
-            rect("標題底線", M, 1.22, CW, 0.03, "lt2"),
-            rect("頁尾線", M, 6.9, CW, 0.015, "accent6"),
-            std_title(),
-            ph("body", 1, "內文", M, top, CW, bh, prompt="內文"),
-            page_no(),
-        ],
+        "master_shapes": [*chrome(), title(), ph("body", 1, "內文", M, top, CW, bh, prompt="內文"), num()],
         "layouts": [
             {"name": "封面", "hide_master_shapes": True, "shapes": [
                 rect("封面底色", 0, 0, SLIDE_W, SLIDE_H, "tx2"),
-                rect("封面色條", M, 3.05, 1.6, 0.08, "accent1"),
-                ph("title", 0, "標題", M, 1.6, CW, 1.3, sz=40, color="FFFFFF", anchor="b", prompt="簡報標題"),
-                ph("subTitle", 1, "副標題", M, 3.35, CW, 1.2, sz=20, color="CBD5E1", bullet=False,
+                rect("封面圓 1", 8.6, -1.6, 6.4, 6.4, "accent1@85", geom="ellipse"),
+                rect("封面圓 2", 10.4, 2.6, 4.6, 4.6, "accent2@70", geom="ellipse"),
+                rect("封面圓 3", 8.1, 4.3, 2.0, 2.0, "accent3@90", geom="ellipse"),
+                rect("封面圓框 1", 7.2, 0.5, 3.2, 3.2, geom="ellipse", line="FFFFFF@35"),
+                rect("封面圓框 2", 9.3, 3.5, 5.6, 5.6, geom="ellipse", line="FFFFFF@25"),
+                rect("封面底條", 0, SLIDE_H - 0.18, SLIDE_W, 0.18, "accent1"),
+                label("封面標籤", M - 0.12, 1.55, 5, 0.4, "WEEKLY REPORT", sz=13, bold=True, color="5EEAD4", spc=400),
+                ph("title", 0, "標題", M, 2.0, 7.4, 1.5, sz=40, color="FFFFFF", anchor="b", prompt="簡報標題"),
+                rect("封面色條", M, 3.7, 1.6, 0.08, "accent3"),
+                ph("subTitle", 1, "副標題", M, 3.95, 7.4, 1.2, sz=20, color="CBD5E1", bullet=False,
                    prompt="週次 / 日期 / 報告人"),
             ]},
-            {"name": "條列重點", "shapes": [std_title(), content("條列內容"), page_no()]},
-            {"name": "表格頁", "shapes": [std_title(), content("表格區"), page_no()]},
+            {"name": "條列重點", "shapes": [title(), content("條列內容"), num()]},
+            {"name": "表格頁", "shapes": [title(), content("表格區"), num()]},
             {"name": "雙欄對比", "shapes": [
-                std_title(),
-                ph("body", 13, "左欄標題", M, top, HALF, 0.5, sz=16, bold=True, color="FFFFFF",
-                   fill="accent1", bullet=False, anchor="ctr", prompt="左欄標題"),
-                ph("body", 14, "右欄標題", M + HALF + GAP, top, HALF, 0.5, sz=16, bold=True, color="FFFFFF",
-                   fill="accent6", bullet=False, anchor="ctr", prompt="右欄標題"),
-                ph("obj", 1, "左欄內容", M, top + 0.65, HALF, bh - 0.65, prompt="左欄內容"),
-                ph("obj", 2, "右欄內容", M + HALF + GAP, top + 0.65, HALF, bh - 0.65, prompt="右欄內容"),
-                page_no(),
+                title(),
+                rect("左欄底", lx, top, HALF, bh, "lt2"), rect("右欄底", rx, top, HALF, bh, "lt2"),
+                ph("body", 13, "左欄標題", lx, top, HALF, 0.55, sz=16, bold=True, color="FFFFFF",
+                   fill="accent1", bullet=False, anchor="ctr", inset=0.2, prompt="左欄標題"),
+                ph("body", 14, "右欄標題", rx, top, HALF, 0.55, sz=16, bold=True, color="FFFFFF",
+                   fill="accent2", bullet=False, anchor="ctr", inset=0.2, prompt="右欄標題"),
+                ph("obj", 1, "左欄內容", lx + 0.15, top + 0.7, HALF - 0.3, col_h - 0.2, prompt="左欄內容"),
+                ph("obj", 2, "右欄內容", rx + 0.15, top + 0.7, HALF - 0.3, col_h - 0.2, prompt="右欄內容"),
+                num(),
             ]},
             {"name": "圖表並列", "shapes": [
-                std_title(),
-                ph("obj", 1, "圖表 1", M, top, HALF, bh - 0.6, prompt="圖表 1"),
-                ph("obj", 2, "圖表 2", M + HALF + GAP, top, HALF, bh - 0.6, prompt="圖表 2"),
-                ph("body", 13, "圖說 1", M, top + bh - 0.5, HALF, 0.5, sz=12, color="accent6", bullet=False,
-                   algn="ctr", prompt="圖說 1"),
-                ph("body", 14, "圖說 2", M + HALF + GAP, top + bh - 0.5, HALF, 0.5, sz=12, color="accent6",
-                   bullet=False, algn="ctr", prompt="圖說 2"),
-                page_no(),
+                title(),
+                rect("圖表框 1", lx, top, HALF, bh, line="accent6@40", line_pt=1),
+                rect("圖表框 2", rx, top, HALF, bh, line="accent6@40", line_pt=1),
+                rect("圖表色條 1", lx, top, HALF, 0.07, "accent1"), rect("圖表色條 2", rx, top, HALF, 0.07, "accent2"),
+                ph("obj", 1, "圖表 1", lx + 0.15, top + 0.2, HALF - 0.3, bh - 0.85, prompt="圖表 1"),
+                ph("obj", 2, "圖表 2", rx + 0.15, top + 0.2, HALF - 0.3, bh - 0.85, prompt="圖表 2"),
+                ph("body", 13, "圖說 1", lx + 0.15, top + bh - 0.6, HALF - 0.3, 0.5, sz=12, color="accent6",
+                   bullet=False, algn="ctr", anchor="ctr", prompt="圖說 1"),
+                ph("body", 14, "圖說 2", rx + 0.15, top + bh - 0.6, HALF - 0.3, 0.5, sz=12, color="accent6",
+                   bullet=False, algn="ctr", anchor="ctr", prompt="圖說 2"),
+                num(),
+            ]},
+            {"name": "摘要頁", "shapes": [
+                title(CW - 4.2),
+                ph("body", 15, "整體狀態", SLIDE_W - M - 3.4, 0.5, 2.0, 0.5, sz=14, bold=True, color="FFFFFF",
+                   fill="accent6", bullet=False, algn="ctr", anchor="ctr", prompt="整體狀態"),
+                rect("結論底色", M, hy, CW, hh_, "tx2"), rect("結論色條", M, hy, 0.12, hh_, "accent3"),
+                ph("body", 16, "一句話結論", M + 0.3, hy, CW - 0.5, hh_, sz=18, bold=True, color="FFFFFF",
+                   bullet=False, anchor="ctr", prompt="一句話結論"),
+                *card(1, lx, qy, "本週亮點", "accent5"), *card(2, rx, qy, "風險與對策", "accent4"),
+                *card(3, lx, qy2, "需要決策／支援", "accent3"), *card(4, rx, qy2, "關鍵指標", "accent2"),
+                card_body(1, "本週亮點", lx, qy), card_body(2, "風險與對策", rx, qy),
+                card_body(3, "需要決策", lx, qy2), card_body(4, "關鍵指標", rx, qy2),
+                num(),
             ]},
         ],
         "map": {
             "mode": "deck",
             "cover": {"layout": "封面", "title": 0, "subtitle": 1},
+            "exec_summary": {"layout": "摘要頁", "title": 0, "status": 15, "headline": 16,
+                             "highlights": 1, "risks": 2, "asks": 3, "kpi": 4},
             "bullets": {"layout": "條列重點", "title": 0, "body": 1},
             "status": {"layout": "表格頁", "title": 0, "content": 1},
             "table": {"layout": "表格頁", "title": 0, "content": 1},
