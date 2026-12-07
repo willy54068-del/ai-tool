@@ -98,3 +98,20 @@ test('summarizeMonth、trend、insights', () => {
   assert.ok(ins[0].includes('餐飲') && ins[0].includes('79%'));
   assert.ok(ins.some((x) => x.includes('多 NT$1,400')));
 });
+
+test('linesFromPdfItems 依座標把 PDF 文字片段排回一行', () => {
+  const it = (str, x, y, w) => ({ str, transform: [10, 0, 0, 10, x, y], width: w, height: 10 });
+  const lines = C.linesFromPdfItems([
+    it('85', 440, 700, 10), it('11/07', 110, 700.6, 25), it('統一超商', 170, 700, 40), it('-台北門市', 210, 700, 45),
+    it('11/05', 50, 700, 25), it(' ', 300, 700, 3), it('消費日', 50, 720, 30), it('金額', 430, 720, 20),
+    it('11/06', 50, 682, 25), it('11/08', 110, 682, 25), it('鼎泰豐', 170, 682, 30), it('2,340', 425, 682, 25),
+  ]);
+  assert.deepEqual(lines, ['消費日 金額', '11/05 11/07 統一超商-台北門市 85', '11/06 11/08 鼎泰豐 2,340']);
+  const res = C.parseText(lines.join('\n'), opts);
+  assert.deepEqual(res.rows.map((r) => [r.date, r.desc, r.amount]), [['2026-11-05', '統一超商-台北門市', 85], ['2026-11-06', '鼎泰豐', 2340]]);
+});
+
+test('parseText 容許行首有短雜訊', () => {
+  const res = C.parseText('1234 11/05 11/07 全家便利商店 65', opts);
+  assert.deepEqual(res.rows.map((r) => [r.date, r.desc, r.amount]), [['2026-11-05', '全家便利商店', 65]]);
+});

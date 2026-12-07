@@ -252,13 +252,13 @@
     const picked = p ? p.rows.filter((r) => r.on).length : 0;
     app.innerHTML = `
       <div class="card"><h2>匯入信用卡消費明細</h2>
-        <p class="muted" style="margin-bottom:12px">到網路銀行下載當期消費明細（CSV 或 Excel），在這裡上傳。會自動找出日期、說明、金額欄位並分類，匯入前可以先檢查。檔案只在你的瀏覽器裡處理，不會上傳。</p>
+        <p class="muted" style="margin-bottom:12px">把銀行寄來的 PDF 電子帳單，或網路銀行下載的消費明細（CSV、Excel）在這裡上傳。會自動找出日期、說明、金額欄位並分類，匯入前可以先檢查。檔案只在你的瀏覽器裡處理，不會上傳。</p>
         <div class="form-row">
           <label>卡片名稱（選填）<input id="cardName" placeholder="例如：國泰 CUBE" value="${esc((p && p.card) || '')}"></label>
-          <label>帳單檔案（.csv / .xlsx / .xls）<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx"></label>
+          <label>帳單檔案（.pdf / .csv / .xlsx / .xls）<input type="file" id="file" accept=".pdf,.csv,.txt,.xls,.xlsx"></label>
         </div>
-        <details><summary>只有 PDF 帳單？把明細文字貼上來</summary>
-          <p class="muted" style="margin:8px 0">打開 PDF，選取消費明細那幾行複製貼上。每行要以日期開頭，例如「11/05 11/07 統一超商 85」。</p>
+        <details><summary>檔案讀不出來？把明細文字貼上來</summary>
+          <p class="muted" style="margin:8px 0">打開帳單，選取消費明細那幾行複製貼上。每行要以日期開頭，例如「11/05 11/07 統一超商 85」。</p>
           <textarea id="paste" placeholder="11/05 11/07 統一超商-台北門市 85"></textarea>
           <p style="margin-top:8px"><button class="btn" data-act="parsePaste">解析貼上的文字</button></p>
         </details>
@@ -289,12 +289,60 @@
     catch (e) { return new TextDecoder('big5').decode(buf); } // 台灣銀行的 CSV 常是 Big5
   }
 
+  // 內嵌的中文字元對照表（vendor/pdf-cmaps.js），讓 pdf.js 不必另外下載
+  class EmbeddedCMaps {
+    async fetch({ name }) {
+      const b64 = (window.PDF_CMAPS || {})[name];
+      if (!b64) throw new Error(`缺少字元對照表 ${name}`);
+      const bin = atob(b64);
+      const cMapData = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) cMapData[i] = bin.charCodeAt(i);
+      return { cMapData, compressionType: pdfjsLib.CMapCompressionType.BINARY };
+    }
+  }
+
+  /** 讀出 PDF 全部文字（一行一行）。有密碼會跳出詢問；使用者取消時回 null。 */
+  async function readPdfText(buf) {
+    if (!window.pdfjsLib) throw new Error('PDF 模組沒有載入');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    const task = pdfjsLib.getDocument({
+      data: new Uint8Array(buf),
+      CMapReaderFactory: EmbeddedCMaps,
+      cMapUrl: 'embedded/', cMapPacked: true, useWorkerFetch: false, // 位址只是佔位，實際由上面的 EmbeddedCMaps 提供
+      isEvalSupported: false, // 不讓 PDF 內的字型觸發動態程式碼
+      disableFontFace: true,
+    });
+    let cancelled = false;
+    task.onPassword = (update, reason) => {
+      const pw = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
+        ? '密碼不對，請再輸入一次（銀行帳單通常是身分證字號或生日）'
+        : '這份 PDF 有密碼保護，請輸入密碼（銀行帳單通常是身分證字號）。密碼只在這台電腦上使用。');
+      if (pw === null) { cancelled = true; task.destroy(); } else update(pw);
+    };
+    let pdf;
+    try { pdf = await task.promise; }
+    catch (err) { if (cancelled) return null; throw err; }
+    const lines = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      lines.push(...C.linesFromPdfItems(content.items));
+    }
+    await task.destroy();
+    return lines.join('\n');
+  }
+
   async function readFile(file) {
     const card = $('#cardName').value.trim();
     try {
       const buf = await file.arrayBuffer();
       let parsed = null;
-      if (/\.(xlsx|xls)$/i.test(file.name)) {
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+        const text = await readPdfText(buf);
+        if (text === null) return; // 使用者取消輸入密碼
+        if (!text.trim()) throw new Error('這份 PDF 裡沒有文字（可能是掃描的圖片），請改用 CSV 或 Excel');
+        parsed = C.parseText(text);
+      } else if (/\.(xlsx|xls)$/i.test(file.name)) {
         if (!window.XLSX) throw new Error('Excel 模組沒有載入');
         const wb = XLSX.read(buf, { type: 'array', cellDates: true });
         for (const name of wb.SheetNames) {
@@ -320,7 +368,7 @@
   function setPreview(parsed, name, card) {
     if (!parsed || !parsed.rows.length) {
       ui.preview = null; render();
-      return toast('找不到消費明細。請確認檔案裡有日期、說明、金額三個欄位。');
+      return toast('找不到消費明細。請確認檔案裡每筆消費都有日期、說明、金額。');
     }
     const seen = new Set(data.txns.map(C.dupKey));
     ui.preview = {
@@ -479,4 +527,11 @@
   });
 
   render();
+
+  // 裝到手機主畫面後可離線使用（只有透過 http/https 開啟時才有）
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('離線快取沒有啟用', err));
+  }
+  // 請瀏覽器不要自動清掉這裡的資料
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 })();

@@ -237,7 +237,38 @@
     return { columns, rows: out, skipped };
   }
 
+  /**
+   * 把 PDF 的文字片段（pdf.js 的 textContent.items）依座標排回一行一行的文字。
+   * 同一行的片段 y 座標相近；片段之間有明顯空隙就補空白，讓欄位分得開。
+   */
+  function linesFromPdfItems(items) {
+    const parts = [];
+    for (const it of items) {
+      if (!it || !it.str || !it.str.trim() || !it.transform) continue;
+      const h = Math.abs(it.height || it.transform[3] || 10) || 10;
+      parts.push({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0, h });
+    }
+    parts.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = [];
+    for (const p of parts) {
+      const line = lines[lines.length - 1];
+      if (line && Math.abs(line.y - p.y) <= Math.max(2, Math.min(line.h, p.h) * 0.45)) line.parts.push(p);
+      else lines.push({ y: p.y, h: p.h, parts: [p] });
+    }
+    return lines.map((line) => {
+      line.parts.sort((a, b) => a.x - b.x);
+      let text = '', end = null;
+      for (const p of line.parts) {
+        if (end !== null && p.x - end > p.h * 0.25 && !/\s$/.test(text) && !/^\s/.test(p.str)) text += ' ';
+        text += p.str;
+        end = p.x + p.w;
+      }
+      return text.replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+  }
+
   const DATE_TOKEN = '(?:\\d{2,4}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{1,2}|\\d{1,2}[\\/.\\-]\\d{1,2})';
+  const LINE_START_RE = new RegExp(`\\s${DATE_TOKEN}\\s`);
   const LINE_RE = new RegExp(`^\\s*(${DATE_TOKEN})\\s+(?:${DATE_TOKEN}\\s+)?(.+)$`);
 
   /**
@@ -249,7 +280,9 @@
     let skipped = 0;
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
-      const m = line.match(LINE_RE);
+      let m = line.match(LINE_RE);
+      // PDF 的行首有時會多出卡號末四碼之類的短字，往後找一點點
+      if (!m) { const at = line.slice(0, 16).search(LINE_START_RE); if (at > 0) m = line.slice(at + 1).match(LINE_RE); }
       const date = m && parseDate(m[1], opts);
       if (!date) { skipped++; continue; }
       const tokens = m[2].trim().split(/\s+/);
@@ -374,7 +407,7 @@
 
   const api = {
     EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHER, DEFAULT_RULES,
-    parseDate, parseAmount, parseCSV, findHeader, parseTable, parseText, isPayment,
+    parseDate, parseAmount, parseCSV, findHeader, parseTable, parseText, linesFromPdfItems, isPayment,
     categorize, merchantKey, monthOf, addMonths, summarizeMonth, trend, insights, money, dupKey,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
