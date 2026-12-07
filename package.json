@@ -1,0 +1,9 @@
+{
+  "name": "ledger-app",
+  "private": true,
+  "description": "記帳分析：手動記帳＋信用卡帳單匯入與分析（純前端）",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "記帳分析",
+  "short_name": "記帳分析",
+  "description": "手動記帳，加上信用卡帳單匯入與消費分析。資料只存在這台裝置。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9f9f9",
+  "theme_color": "#257de0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
