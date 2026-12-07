@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記帳分析</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>記帳分析</h1>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-view="dashboard" aria-selected="true">分析</button>
+    <button role="tab" data-view="txns">記帳</button>
+    <button role="tab" data-view="import">匯入帳單</button>
+    <button role="tab" data-view="settings">設定</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="tooltip" class="tooltip" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="vendor/xlsx.full.min.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
